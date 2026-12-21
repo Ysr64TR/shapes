@@ -240,7 +240,7 @@ function validUsername() {
     $("end-session").disabled = saving || Boolean(pending);
     
   }
-  usernameInput.addEventListener("input", controlState);
+  //usernameInput.addEventListener("input", controlState);
   // Büyük kayıtta tek bir dev JSON dizesi oluşturma. Yalnız bitmiş turlar
   // işlenir, tek HTTP isteği ve tek SQL işlemi korunur.
   async function encodeGames(games) {
