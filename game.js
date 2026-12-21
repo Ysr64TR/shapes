@@ -7,7 +7,146 @@
 function getUsername() {
     return usernameInput.value.trim().toLowerCase();
 }
+async function createSupabaseSession(username) {
+    const sb = await window.supabaseReady;
 
+    // Kullanıcıyı oluştur.
+    // Kullanıcı zaten varsa yeni kullanıcı oluşturma.
+    const { error: participantError } = await sb
+        .from("participants")
+        .upsert(
+            { username },
+            {
+                onConflict: "username",
+                ignoreDuplicates: true
+            }
+        );
+
+    if (participantError) {
+        throw new Error(
+            "Kullanıcı kaydedilemedi: " +
+            participantError.message
+        );
+    }
+
+    // Yeni oturum kimliği
+    const sessionId = crypto.randomUUID();
+
+    // Oturumu veritabanına kaydet
+    const { error: sessionError } = await sb
+        .from("game_sessions")
+        .insert({
+            session_id: sessionId,
+            username: username,
+            started_utc: new Date().toISOString(),
+            consent_version: C.version
+        });
+
+    if (sessionError) {
+        throw new Error(
+            "Oturum oluşturulamadı: " +
+            sessionError.message
+        );
+    }
+
+    return {
+        session_id: sessionId,
+        username: username
+    };
+}
+async function saveGamesToSupabase(games, session) {
+    const sb = await window.supabaseReady;
+
+    // Büyük veri paketlerini küçük parçalara böl.
+    const CHUNK_SIZE = 500;
+
+    async function uploadChunks(table, rows, conflict) {
+
+        for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
+            const chunk = rows.slice(
+                i,
+                i + CHUNK_SIZE
+            );
+            const { error } = await sb
+                .from(table)
+                .upsert(chunk, {
+                    onConflict: conflict,
+                    ignoreDuplicates: true
+                });
+            if (error) {
+                throw new Error(
+                    table + " aktarım hatası: " +
+                    error.message
+                );
+            }
+        }
+    }
+    // Oyunları sırayla aktar.
+    for (const game of games) {
+        // 1. Oyun bilgilerini kaydet.
+        const gameRow = {
+            game_id: game.game_id,
+            session_id: session.session_id,
+
+            game_index: game.game_index,
+            schema_version: game.schema_version,
+
+            radius_css: game.meta.radius_css,
+            center_x_css: game.meta.center_x_css,
+            center_y_css: game.meta.center_y_css,
+
+            duration_ms: game.duration_ms,
+            status: game.status,
+            end_reason: game.end_reason,
+
+            meta: game.meta,
+            quality: game.quality,
+            final_state: game.final_state
+        };
+        const { error: gameError } = await sb
+            .from("games")
+            .upsert(
+                gameRow,
+                {
+                    onConflict: "game_id",
+                    ignoreDuplicates: true
+                }
+            );
+        if (gameError) {
+            throw new Error(
+                "Oyun bilgileri kaydedilemedi: " +
+                gameError.message
+            );
+        }
+        // 2. Fare ve etkileşim olaylarını aktar.
+        const eventRows = game.events.map(event => ({
+            game_id: game.game_id,
+            seq: event.seq,
+            payload: event
+        }));
+        await uploadChunks(
+            "events",
+            eventRows,
+            "game_id,seq"
+        );
+        // 3. Durum örneklerini aktar.
+        const sampleRows = game.samples.map(sample => ({
+            game_id: game.game_id,
+            seq: sample.seq,
+            sample_index: sample.sample_index,
+            payload: sample
+        }));
+        await uploadChunks(
+            "samples",
+            sampleRows,
+            "game_id,seq"
+        );
+    }
+    return {
+        saved: true,
+        saved_games: games.length
+    };
+}
 function validUsername() {
     return /^[A-Za-z0-9_-]{3,24}$/.test(getUsername());
 }
@@ -144,11 +283,12 @@ function validUsername() {
     } catch (error) { if (error.name === "AbortError") throw new Error("Sunucudan yanıt alınamadı. Aynı kaydı yeniden deneyebilirsin."); throw error; }
     finally { clearTimeout(timeout); }
   }
-  function showConsent(message = "Hazır. Veriler yalnız bu bilgisayara kaydedilir.") {
+  function showConsent(message = "Hazır. Veriler veri tabanına kaydedilir.") {
     task = null; drawing = E.createDrawing(); generation = -1; recorder = null; session = null; buffered = []; pending = null; gameIndex = 0;
     $("game-controls").hidden = true; $("instruction").hidden = true; $("session-info").hidden = true; $("result").hidden = true;
     $("consent-checkbox").checked = false; $("connection").textContent = message; say("");
     if (!consent.open) consent.showModal(); controlState(); changed();
+    usernameInput.value = "";
   }
   async function beginGame() {
     if (!session || !sizeOK() || pending || recorder?.active || opening || gameIndex >= C.totalGames) return;
@@ -194,7 +334,7 @@ function validUsername() {
     $("result-title").textContent = "Çizimin kaydediliyor…"; $("result-message").textContent = "Bir sonraki şekil birazdan hazır olacak.";
     $("retry").hidden = true; $("download").hidden = true; $("next").hidden = true; $("next-user").hidden = true; controlState();
     try {
-      await request("/api/games", await encodeGames(pending), session.token);
+      await saveGamesToSupabase(pending, session);
       pending = null; buffered = []; showCompleted(true);
     } catch (error) {
       $("recording-label").textContent = "Kayıt bekliyor"; $("result-kicker").textContent = "ÇİZİMİN BU SAYFADA BEKLİYOR.";
@@ -221,7 +361,7 @@ function validUsername() {
   $("start").addEventListener("click", async () => {
     if (starting || !connected || !$("consent-checkbox").checked || !sizeOK()) return;
     starting = true; controlState();
-    try { session = await request("/api/session", JSON.stringify({ consent: true })); consent.close(); await beginGame(); }
+    try { session = await createSupabaseSession(getUsername()); consent.close(); await beginGame(); }
     catch (error) { $("connection").textContent = error.message; }
     finally { starting = false; controlState(); }
   });
@@ -283,9 +423,22 @@ function validUsername() {
     fit(); controlState(); changed();
   });
   fit(); consent.showModal(); controlState();
-  if (location.protocol === "file:") $("connection").textContent = "Kayıt için bu demo klasöründeki BASLAT.cmd dosyasını çalıştır ve http://127.0.0.1:4176 adresini aç.";
-  else fetch("/api/health").then(r => r.json()).then(data => {
-    connected = data.application === "sekil-ciz-demo";
-    $("connection").textContent = connected ? "Hazır. Veriler yalnız bu bilgisayara kaydedilir." : "Şekil-Çiz sunucusu bulunamadı. BASLAT.cmd dosyasını çalıştır."; controlState();
-  }).catch(() => { $("connection").textContent = "Yerel sunucuya bağlanılamadı. BASLAT.cmd dosyasını çalıştır."; });
+  window.supabaseReady
+    .then(() => {
+        connected = true;
+
+        $("connection").textContent =
+            "Supabase bağlantısı hazır. Katılım bilgilerini girerek başlayabilirsin.";
+
+        controlState();
+    })
+    .catch(error => {
+        connected = false;
+
+        $("connection").textContent =
+            "Supabase bağlantısı kurulamadı: " +
+            error.message;
+
+        controlState();
+    });
 })();
