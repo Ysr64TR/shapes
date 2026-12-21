@@ -2,6 +2,15 @@
 (() => {
   const C = window.ShapeConfig, E = window.ShapeEngine, $ = id => document.getElementById(id);
   const canvas = $("surface"), ctx = canvas.getContext("2d"), consent = $("consent");
+  const usernameInput = $("username");
+
+function getUsername() {
+    return usernameInput.value.trim().toLowerCase();
+}
+
+function validUsername() {
+    return /^[A-Za-z0-9_-]{3,24}$/.test(getUsername());
+}
   let drawing = E.createDrawing(), recorder = null, task = null, session = null, gameIndex = 0;
   let buffered = [], pending = null, saving = false, connected = false, starting = false, opening = false, frame = 0, gameDpr = devicePixelRatio;
   const sizeOK = () => innerWidth >= C.minWidth && innerHeight >= C.minHeight;
@@ -81,10 +90,16 @@
   canvas.addEventListener("contextrestored", () => { fit(); changed(); });
   function controlState() {
     $("size-notice").hidden = sizeOK();
-    $("start").disabled = !connected || !$("consent-checkbox").checked || !sizeOK() || starting;
+    $("start").disabled =
+    !connected ||
+    !validUsername() ||
+    !$("consent-checkbox").checked ||
+    !sizeOK() ||
+    starting;
     $("next").disabled = !sizeOK() || saving || opening;
     $("next-user").disabled = saving;
     $("end-session").disabled = saving || Boolean(pending);
+    usernameInput.addEventListener("input", controlState);
   }
   // Büyük kayıtta tek bir dev JSON dizesi oluşturma. Yalnız bitmiş turlar
   // işlenir, tek HTTP isteği ve tek SQL işlemi korunur.

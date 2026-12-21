@@ -54,3 +54,33 @@ h1 { margin: 12px 0 14px; font-size: 42px; font-weight: 500; letter-spacing: -2p
 @media (max-height: 650px) { .topbar { top: 18px; } .instruction { top: 66px; } .instruction p { display: none; } .bottom-bar { bottom: 16px; } .hint span { display: none; } .feedback { bottom: 74px; } }
 @media (max-width: 900px) { .topbar { left: 24px; right: 24px; } .bottom-bar { left: 24px; right: 24px; } .hint { font-size: 11px; } .hint span { display: none; } .session-info { gap: 16px; } #game-number { padding-right: 16px; } }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+.username-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 20px 0;
+}
+
+.username-field label {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.username-field input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px 14px;
+    border: 1px solid #cbd5d1;
+    border-radius: 8px;
+    font-size: 15px;
+    outline: none;
+}
+
+.username-field input:focus {
+    border-color: #087f72;
+}
+
+.username-field small {
+    color: #777;
+    font-size: 12px;
+}

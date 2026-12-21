@@ -39,7 +39,24 @@
     <span class="eyebrow">BASİT BİR ŞEKİL. SANA AİT BİR İZ.</span>
     <h1 id="welcome-title">Bir çember çiz.</h1>
     <p class="intro">Ortadaki soluk çemberi, kendi hızında çiz.<br>Başlangıç noktası da yönü de sana kalmış.</p>
-    <div class="consent-note"><strong>Bu demo veri toplar. Toplam 80 tur oynanır.</strong><p>Oyun boyunca fare hareketlerin, basma ve bırakma zamanların, çizimlerin, silme işlemlerin ve çemberin ölçüleri toplanır. İlk 10 tur tamamlanana kadar veriler yalnız bellekte tutulur; 10. turda ilk 10 birlikte, ardından her tamamlanan tur bu bilgisayara kaydedilir. Veriler oyunların profillendirmeye uygunluğunu değerlendirmek, model eğitimi ve veri analizi için kullanılacaktır.</p><p>Oturumu istediğin zaman bitirebilirsin. İlk 10 turu tamamlamazsan bu oturum kaydedilmez. Yarım kalan turlar kaydedilmez; daha önce kaydedilen tamamlanmış turlar korunur.</p></div>
+    <div class="username-field">
+    <label for="username">Kullanıcı adın</label>
+
+    <input
+        type="text"
+        id="username"
+        placeholder="Örn. kullanici_01"
+        minlength="3"
+        maxlength="24"
+        autocomplete="off"
+        spellcheck="false"
+    >
+
+    <small>
+        3-24 karakter. İngilizce harf, rakam,
+        alt çizgi ve tire kullanabilirsin.
+    </small>
+</div><div class="consent-note"><strong>Bu demo veri toplar. Toplam 80 tur oynanır.</strong><p>Oyun boyunca fare hareketlerin, basma ve bırakma zamanların, çizimlerin, silme işlemlerin ve çemberin ölçüleri toplanır. İlk 10 tur tamamlanana kadar veriler yalnız bellekte tutulur; 10. turda ilk 10 birlikte, ardından her tamamlanan tur bu bilgisayara kaydedilir. Veriler oyunların profillendirmeye uygunluğunu değerlendirmek, model eğitimi ve veri analizi için kullanılacaktır.</p><p>Oturumu istediğin zaman bitirebilirsin. İlk 10 turu tamamlamazsan bu oturum kaydedilmez. Yarım kalan turlar kaydedilmez; daha önce kaydedilen tamamlanmış turlar korunur.</p></div>
     <label class="checkbox-label" for="consent-checkbox"><input id="consent-checkbox" type="checkbox"><span>Bu bilgileri okudum, girdilerimin kaydedilmesini kabul ediyorum.</span></label>
     <div class="welcome-actions"><button id="start" class="primary" disabled>Çizmeye başla <span aria-hidden="true">→</span></button><button id="decline" class="quiet">Şimdi değil</button></div>
     <p class="connection" id="connection" role="status">Yerel sunucuya bağlanılıyor…</p>
